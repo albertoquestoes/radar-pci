@@ -7,8 +7,8 @@ from urllib.parse import urljoin, urlparse
 
 PCI_URL = "https://www.pciconcursos.com.br/noticias/"
 
-SUPABASE_URL = os.environ["SUPABASE_URL"].rstrip("/")
-SUPABASE_KEY = os.environ["SUPABASE_SECRET_KEY"]
+SUPABASE_URL = os.environ["SUPABASE_URL"].strip().rstrip("/")
+SUPABASE_KEY = os.environ["SUPABASE_SECRET_KEY"].strip()
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; RadarPCI/1.0)"

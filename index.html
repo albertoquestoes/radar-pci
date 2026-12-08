@@ -126,11 +126,16 @@ async function carregar() {
     .limit(500);
 
   if (error) {
-    document.getElementById("lista").textContent =
-      "Erro ao carregar notícias: " + error.message;
-    return;
-  }
+  alert(
+    "Erro ao consultar notícias:\n" +
+    error.message +
+    "\nCódigo: " + error.code
+  );
 
+  document.getElementById("lista").textContent =
+    "Erro ao carregar notícias: " + error.message;
+  return;
+}
   noticias = data || [];
   atualizarPainel();
 }

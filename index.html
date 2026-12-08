@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -14,7 +13,6 @@ header h1{margin:0;font-size:23px}
 header p{margin:6px 0 0;color:#cbd5e1;font-size:13px}
 main{max-width:1250px;margin:28px auto;padding:0 18px}
 .card{background:white;border-radius:10px;padding:22px;margin-bottom:18px;box-shadow:0 2px 8px #0000000c}
-.login{max-width:420px;margin:70px auto}
 h2{font-size:19px;margin-top:0}
 input,select,button{font:inherit;padding:11px;border:1px solid #cbd5e1;border-radius:6px}
 input,select{width:100%;background:white}
@@ -36,7 +34,6 @@ button:hover{filter:brightness(.94)}
 .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
 .actions select{max-width:190px}
 #mensagem{font-size:14px;margin-top:10px;color:#a93232}
-#painel{display:none}
 @media(max-width:700px){
 .stats{grid-template-columns:repeat(2,1fr)}
 .filters{grid-template-columns:1fr}
@@ -51,20 +48,9 @@ header{align-items:flex-start}
     <h1>Radar PCI</h1>
     <p>Monitoramento de novas notícias sobre concursos e processos seletivos</p>
   </div>
-  <button id="sair" class="secondary" style="display:none">Sair</button>
 </header>
 
 <main>
-<section id="login" class="card login">
-  <h2>Acesso ao Radar PCI</h2>
-  <form id="formLogin" class="form">
-    <input id="email" type="email" placeholder="E-mail" required>
-    <input id="senha" type="password" placeholder="Senha" required>
-    <button type="submit">Entrar</button>
-  </form>
-  <div id="mensagem"></div>
-</section>
-
 <section id="painel">
   <div class="stats">
     <div class="card stat"><strong id="total">0</strong><span>Total de notícias</span></div>
@@ -107,16 +93,8 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let noticias = [];
 
-const login = document.getElementById("login");
 const painel = document.getElementById("painel");
-const mensagem = document.getElementById("mensagem");
-const sair = document.getElementById("sair");
 
-function mostrarPainel(ativo) {
-  login.style.display = ativo ? "none" : "block";
-  painel.style.display = ativo ? "block" : "none";
-  sair.style.display = ativo ? "inline-block" : "none";
-}
 
 async function carregar() {
   const { data, error } = await db
@@ -262,51 +240,14 @@ async function alterarStatus(id, status, botao) {
   await carregar();
 }
 
-document.getElementById("formLogin").addEventListener("submit", async e => {
-  e.preventDefault();
-  mensagem.textContent = "Verificando acesso...";
 
-  const { error } = await db.auth.signInWithPassword({
-    email: document.getElementById("email").value,
-    password: document.getElementById("senha").value
-  });
-
-  if (error) {
-    mensagem.textContent = "Falha no acesso: " + error.message;
-    return;
-  }
-
-  mensagem.textContent = "";
-  mostrarPainel(true);
-  await carregar();
-});
-
-sair.addEventListener("click", async () => {
-  await db.auth.signOut();
-  mostrarPainel(false);
-});
 
 document.getElementById("busca").addEventListener("input", renderizarNoticias);
 document.getElementById("filtroStatus").addEventListener("change", renderizarNoticias);
 document.getElementById("filtroEstado").addEventListener("change", renderizarNoticias);
 document.getElementById("atualizar").addEventListener("click", carregar);
 
-async function iniciar() {
-  const { data } = await db.auth.getSession();
-
-  if (data.session) {
-  alert(
-    "E-mail: " + data.session.user.email +
-    "\nUID: " + data.session.user.id
-  );
-  mostrarPainel(true);
-  await carregar();
-} else {
-    mostrarPainel(false);
-  }
-}
-
-iniciar();
+carregar();
 </script>
 </body>
 </html>

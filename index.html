@@ -290,9 +290,13 @@ async function iniciar() {
   const { data } = await db.auth.getSession();
 
   if (data.session) {
-    mostrarPainel(true);
-    await carregar();
-  } else {
+  alert(
+    "E-mail: " + data.session.user.email +
+    "\nUID: " + data.session.user.id
+  );
+  mostrarPainel(true);
+  await carregar();
+} else {
     mostrarPainel(false);
   }
 }

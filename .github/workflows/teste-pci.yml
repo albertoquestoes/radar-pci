@@ -1,5 +1,5 @@
 
-name: Teste de coleta PCI
+name: Radar PCI - Coleta automática
 
 on:
   workflow_dispatch:
@@ -24,7 +24,11 @@ jobs:
 
       - name: Instalar dependências
         run: |
-          pip install requests beautifulsoup4
+          pip install requests beautifulsoup4 supabase
 
       - name: Executar teste do PCI
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python teste_pci.py

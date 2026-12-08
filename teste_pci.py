@@ -1,6 +1,7 @@
 
 import requests
 from bs4 import BeautifulSoup
+from urllib.parse import urljoin, urlparse
 
 URL = "https://www.pciconcursos.com.br/noticias/"
 
@@ -9,34 +10,33 @@ headers = {
 }
 
 try:
-    resposta = requests.get(
-        URL,
-        headers=headers,
-        timeout=30
-    )
-
+    resposta = requests.get(URL, headers=headers, timeout=30)
     print("Status HTTP:", resposta.status_code)
-    print("Tamanho da resposta:", len(resposta.text))
-
     resposta.raise_for_status()
 
     soup = BeautifulSoup(resposta.text, "html.parser")
 
-    titulos = soup.find_all("a", href=True)
+    noticias = {}
 
-    encontrados = 0
+    for link in soup.find_all("a", href=True):
+        titulo = link.get_text(" ", strip=True)
+        endereco = urljoin(URL, link["href"])
+        parsed = urlparse(endereco)
 
-    for link in titulos:
-        texto = link.get_text(" ", strip=True)
-        endereco = link["href"]
+        if (
+            parsed.netloc in ["www.pciconcursos.com.br", "pciconcursos.com.br"]
+            and parsed.path.startswith("/noticias/")
+            and parsed.path != "/noticias/"
+            and titulo
+        ):
+            noticias[endereco] = titulo
 
-        if texto and "pciconcursos.com.br" in endereco:
-            print("TÍTULO:", texto)
-            print("LINK:", endereco)
-            print("---")
-            encontrados += 1
+    print("\nTOTAL DE NOTÍCIAS IDENTIFICADAS:", len(noticias))
 
-    print("Total de links identificados:", encontrados)
+    for endereco, titulo in noticias.items():
+        print("\nTÍTULO:", titulo)
+        print("LINK:", endereco)
+        print("---")
 
 except Exception as erro:
     print("ERRO NA COLETA:", erro)

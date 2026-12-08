@@ -1,1 +1,303 @@
 
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Radar PCI - Monitoramento de Concursos</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f3f5f8;color:#202938}
+header{background:#172b4d;color:white;padding:22px 5%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+header h1{margin:0;font-size:23px}
+header p{margin:6px 0 0;color:#cbd5e1;font-size:13px}
+main{max-width:1250px;margin:28px auto;padding:0 18px}
+.card{background:white;border-radius:10px;padding:22px;margin-bottom:18px;box-shadow:0 2px 8px #0000000c}
+.login{max-width:420px;margin:70px auto}
+h2{font-size:19px;margin-top:0}
+input,select,button{font:inherit;padding:11px;border:1px solid #cbd5e1;border-radius:6px}
+input,select{width:100%;background:white}
+button{cursor:pointer;background:#176bce;color:white;border:0;font-weight:bold}
+button:hover{filter:brightness(.94)}
+.secondary{background:#e8eef6;color:#23364d}
+.danger{background:#a93232}
+.form{display:grid;gap:12px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stat strong{font-size:26px;display:block;color:#176bce}
+.stat span{font-size:13px;color:#64748b}
+.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px}
+.news{border-top:1px solid #e5eaf0;padding:17px 0}
+.news h3{font-size:17px;margin:0 0 8px}
+.news p{font-size:14px;line-height:1.5;color:#526174}
+.news a{color:#176bce;font-weight:bold;text-decoration:none}
+.news a:hover{text-decoration:underline}
+.meta{font-size:12px;color:#718096;margin:8px 0}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.actions select{max-width:190px}
+#mensagem{font-size:14px;margin-top:10px;color:#a93232}
+#painel{display:none}
+@media(max-width:700px){
+.stats{grid-template-columns:repeat(2,1fr)}
+.filters{grid-template-columns:1fr}
+header{align-items:flex-start}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Radar PCI</h1>
+    <p>Monitoramento de novas notícias sobre concursos e processos seletivos</p>
+  </div>
+  <button id="sair" class="secondary" style="display:none">Sair</button>
+</header>
+
+<main>
+<section id="login" class="card login">
+  <h2>Acesso ao Radar PCI</h2>
+  <form id="formLogin" class="form">
+    <input id="email" type="email" placeholder="E-mail" required>
+    <input id="senha" type="password" placeholder="Senha" required>
+    <button type="submit">Entrar</button>
+  </form>
+  <div id="mensagem"></div>
+</section>
+
+<section id="painel">
+  <div class="stats">
+    <div class="card stat"><strong id="total">0</strong><span>Total de notícias</span></div>
+    <div class="card stat"><strong id="novas">0</strong><span>Novas</span></div>
+    <div class="card stat"><strong id="pautadas">0</strong><span>Pautadas</span></div>
+    <div class="card stat"><strong id="revisadas">0</strong><span>Revisadas</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Pesquisar e filtrar</h2>
+    <div class="filters">
+      <input id="busca" placeholder="Buscar no título ou descrição">
+      <select id="filtroStatus">
+        <option value="">Todos os status</option>
+        <option value="nova">Novas</option>
+        <option value="revisada">Revisadas</option>
+        <option value="pautada">Pautadas</option>
+        <option value="descartada">Descartadas</option>
+      </select>
+      <select id="filtroEstado">
+        <option value="">Todos os estados</option>
+      </select>
+    </div>
+    <p class="meta">As notícias são coletadas automaticamente pelo GitHub Actions.</p>
+    <button id="atualizar" class="secondary">Atualizar lista</button>
+  </div>
+
+  <div class="card">
+    <h2>Publicações identificadas</h2>
+    <div id="lista">Carregando...</div>
+  </div>
+</section>
+</main>
+
+<script>
+const SUPABASE_URL = "https://nugcxkjciibcutnteaso.supabase.co";
+const SUPABASE_KEY = "sb_publishable_Mt9IBeJSzWJbuVELoLybmw_qXGEmpzf";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let noticias = [];
+
+const login = document.getElementById("login");
+const painel = document.getElementById("painel");
+const mensagem = document.getElementById("mensagem");
+const sair = document.getElementById("sair");
+
+function mostrarPainel(ativo) {
+  login.style.display = ativo ? "none" : "block";
+  painel.style.display = ativo ? "block" : "none";
+  sair.style.display = ativo ? "inline-block" : "none";
+}
+
+async function carregar() {
+  const { data, error } = await db
+    .from("radar_pci")
+    .select("id,titulo,meta_description,link,data_publicacao,primeira_identificacao,status,estado,municipio,criado_em")
+    .order("primeira_identificacao", { ascending: false })
+    .limit(500);
+
+  if (error) {
+    document.getElementById("lista").textContent =
+      "Erro ao carregar notícias: " + error.message;
+    return;
+  }
+
+  noticias = data || [];
+  atualizarPainel();
+}
+
+function atualizarPainel() {
+  document.getElementById("total").textContent = noticias.length;
+  document.getElementById("novas").textContent =
+    noticias.filter(n => n.status === "nova").length;
+  document.getElementById("pautadas").textContent =
+    noticias.filter(n => n.status === "pautada").length;
+  document.getElementById("revisadas").textContent =
+    noticias.filter(n => n.status === "revisada").length;
+
+  const estados = [...new Set(
+    noticias.map(n => n.estado).filter(Boolean)
+  )].sort();
+
+  const filtroEstado = document.getElementById("filtroEstado");
+  const estadoAtual = filtroEstado.value;
+
+  filtroEstado.innerHTML = '<option value="">Todos os estados</option>';
+
+  estados.forEach(estado => {
+    const opt = document.createElement("option");
+    opt.value = estado;
+    opt.textContent = estado;
+    filtroEstado.appendChild(opt);
+  });
+
+  filtroEstado.value = estadoAtual;
+
+  renderizarNoticias();
+}
+
+function renderizarNoticias() {
+  const termo = document.getElementById("busca").value.toLowerCase();
+  const status = document.getElementById("filtroStatus").value;
+  const estado = document.getElementById("filtroEstado").value;
+
+  const filtradas = noticias.filter(n => {
+    const texto = (n.titulo + " " + (n.meta_description || "")).toLowerCase();
+    return texto.includes(termo) &&
+      (!status || n.status === status) &&
+      (!estado || n.estado === estado);
+  });
+
+  const lista = document.getElementById("lista");
+  lista.innerHTML = "";
+
+  if (!filtradas.length) {
+    lista.textContent = "Nenhuma notícia encontrada.";
+    return;
+  }
+
+  filtradas.forEach(n => {
+    const item = document.createElement("article");
+    item.className = "news";
+
+    const titulo = document.createElement("h3");
+    titulo.textContent = n.titulo;
+
+    const descricao = document.createElement("p");
+    descricao.textContent = n.meta_description || "Descrição não disponível.";
+
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent =
+      "Status: " + n.status +
+      (n.estado ? " | Estado: " + n.estado : "") +
+      (n.municipio ? " | Município: " + n.municipio : "") +
+      " | Identificada: " + new Date(n.primeira_identificacao).toLocaleString("pt-BR");
+
+    const link = document.createElement("a");
+    link.href = n.link;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "Abrir notícia original";
+
+    const acoes = document.createElement("div");
+    acoes.className = "actions";
+
+    const seletor = document.createElement("select");
+
+    [
+      ["nova", "Nova"],
+      ["revisada", "Revisada"],
+      ["pautada", "Pautada"],
+      ["descartada", "Descartada"]
+    ].forEach(([valor, rotulo]) => {
+      const opcao = document.createElement("option");
+      opcao.value = valor;
+      opcao.textContent = rotulo;
+      seletor.appendChild(opcao);
+    });
+
+    seletor.value = n.status;
+
+    const salvar = document.createElement("button");
+    salvar.textContent = "Salvar status";
+    salvar.onclick = () => alterarStatus(n.id, seletor.value, salvar);
+
+    acoes.append(seletor, salvar);
+    item.append(titulo, descricao, meta, link, acoes);
+    lista.appendChild(item);
+  });
+}
+
+async function alterarStatus(id, status, botao) {
+  botao.disabled = true;
+  botao.textContent = "Salvando...";
+
+  const { error } = await db
+    .from("radar_pci")
+    .update({ status })
+    .eq("id", id);
+
+  if (error) {
+    alert("Não foi possível atualizar: " + error.message);
+    botao.disabled = false;
+    botao.textContent = "Salvar status";
+    return;
+  }
+
+  await carregar();
+}
+
+document.getElementById("formLogin").addEventListener("submit", async e => {
+  e.preventDefault();
+  mensagem.textContent = "Verificando acesso...";
+
+  const { error } = await db.auth.signInWithPassword({
+    email: document.getElementById("email").value,
+    password: document.getElementById("senha").value
+  });
+
+  if (error) {
+    mensagem.textContent = "Falha no acesso: " + error.message;
+    return;
+  }
+
+  mensagem.textContent = "";
+  mostrarPainel(true);
+  await carregar();
+});
+
+sair.addEventListener("click", async () => {
+  await db.auth.signOut();
+  mostrarPainel(false);
+});
+
+document.getElementById("busca").addEventListener("input", renderizarNoticias);
+document.getElementById("filtroStatus").addEventListener("change", renderizarNoticias);
+document.getElementById("filtroEstado").addEventListener("change", renderizarNoticias);
+document.getElementById("atualizar").addEventListener("click", carregar);
+
+async function iniciar() {
+  const { data } = await db.auth.getSession();
+
+  if (data.session) {
+    mostrarPainel(true);
+    await carregar();
+  } else {
+    mostrarPainel(false);
+  }
+}
+
+iniciar();
+</script>
+</body>
+</html>
